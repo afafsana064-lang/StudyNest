@@ -1,5 +1,7 @@
 name: Build StudyNest APK
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,3 +38,10 @@ jobs:
         with:
           name: StudyNest-APK
           path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/release/*.apk
+      - name: Publish APK as a direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$APP_DIR"/android/app/build/outputs/apk/release/*.apk StudyNest.apk
+          gh release delete v1.0 --yes --cleanup-tag || true
+          gh release create v1.0 StudyNest.apk --title "StudyNest 1.0" --notes "Tap StudyNest.apk to download and install."
