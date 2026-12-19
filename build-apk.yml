@@ -1,0 +1,38 @@
+name: Build StudyNest APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Unpack project
+        run: |
+          if [ -f StudyNest.zip ]; then
+            mkdir _app && unzip -q StudyNest.zip -d _app
+            D=$(dirname "$(find _app -maxdepth 2 -name package.json | head -1)")
+            echo "APP_DIR=$PWD/$D" >> $GITHUB_ENV
+          else
+            echo "APP_DIR=$PWD" >> $GITHUB_ENV
+          fi
+      - name: Install packages
+        run: cd "$APP_DIR" && npm install
+      - name: Create Android project
+        run: cd "$APP_DIR" && npx expo prebuild --platform android --no-install
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Build APK
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: cd "$APP_DIR/android" && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StudyNest-APK
+          path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/release/*.apk
